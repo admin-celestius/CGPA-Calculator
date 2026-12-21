@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const ts = require('typescript');
-const source = ts.transpileModule(fs.readFileSync(require.resolve('../lib/history.ts'), 'utf8'), {
+const source = ts.transpileModule(fs.readFileSync(require.resolve('../src/lib/history.ts'), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 const compiled = { exports: {} };
