@@ -1,7 +1,4 @@
-"use client";
-
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { HISTORY_KEY, inputsFromHash, inputsToHash, mergeHistory, parseHistory, serializeHistory, type CalculatorInputs, type HistoryEntry, type Subject } from "@/lib/history";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,10 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import Link from "next/link";
 import { Mascot, SantaHat, Snow } from "@/components/winter";
 
-export default function GPACalculator() {
+export default function App() {
   const [subjects, setSubjects] = useState<Subject[]>([{ name: "", credits: 0, grade: "" }]);
   const [sgpa, setSGPA] = useState<number | null>(null);
   const [cgpa, setCGPA] = useState<number | null>(null);
@@ -166,10 +162,10 @@ export default function GPACalculator() {
       <Card className="w-full max-w-2xl mx-auto calculator-card intro-card text-white">
         <CardHeader>
           <CardTitle className="text-2xl font-bold text-center">
-            <Link href="https://celestius.in" target="_blank" className="logo-wrap text-warning hover:text-warning-300">
-              <Image src="/celestius-logo.png" alt="Celestius" width={482} height={139} priority className="h-auto w-60" />
+            <a href="https://celestius.in" target="_blank" rel="noreferrer" className="logo-wrap text-warning hover:text-warning-300">
+              <img src="/celestius-logo.png" alt="Celestius" width={482} height={139} className="h-auto w-60" />
               <SantaHat className="logo-hat" />
-            </Link>
+            </a>
           </CardTitle>
         </CardHeader>
         <CardContent className="intro-content">
