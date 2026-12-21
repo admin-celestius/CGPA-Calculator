@@ -238,7 +238,7 @@ export default function App() {
 
       <main className="shell">
         <div className="hero">
-          <h1>KYC - <span>Know Your CGPA</span></h1>
+          <h1 aria-label="Know Your CGPA"><span>K</span>now <span>Y</span>our <span>C</span>GPA</h1>
           <p>Add this semester's subjects to get your SGPA and CGPA. Everything stays in your browser.</p>
         </div>
 
@@ -289,7 +289,7 @@ export default function App() {
                       {Object.keys(gradePoints).map((grade) => (
                         <label key={grade} className="chip">
                           <input type="radio" name={`grade-${index}`} value={grade} checked={subject.grade === grade} onChange={() => handleSubjectChange(index, "grade", grade)} />
-                          <span>{grade}</span>
+                          <span>{grade === "RE" ? "F" : grade}</span>
                         </label>
                       ))}
                     </div>
