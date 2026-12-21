@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Link from "next/link";
+import { Mascot, SantaHat, Snow } from "@/components/winter";
 
 export default function GPACalculator() {
   const [subjects, setSubjects] = useState<Subject[]>([{ name: "", credits: 0, grade: "" }]);
@@ -159,17 +160,19 @@ export default function GPACalculator() {
 
   return (
     <div className="container mx-auto p-4">
-      <Image src="/athena.webp" alt="" aria-hidden="true" width={901} height={1600} className="mascot mascot-athena" />
-      <Image src="/hephaestus.webp" alt="" aria-hidden="true" width={975} height={1600} className="mascot mascot-hephaestus" />
-      <Card className="w-full max-w-2xl mx-auto calculator-card text-white">
+      <Snow />
+      <Mascot name="athena" />
+      <Mascot name="hephaestus" />
+      <Card className="w-full max-w-2xl mx-auto calculator-card intro-card text-white">
         <CardHeader>
           <CardTitle className="text-2xl font-bold text-center">
-            <Link href="https://celestius.in" target="_blank" className="text-warning hover:text-warning-300">
-              <Image src="/celestius-logo.png" alt="Celestius" width={482} height={139} priority className="mx-auto h-auto w-60" />
+            <Link href="https://celestius.in" target="_blank" className="logo-wrap text-warning hover:text-warning-300">
+              <Image src="/celestius-logo.png" alt="Celestius" width={482} height={139} priority className="h-auto w-60" />
+              <SantaHat className="logo-hat" />
             </Link>
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="intro-content">
           <div className="mb-4">
             <Label htmlFor="semesterName">Semester name</Label>
             <Input id="semesterName" value={semesterName} onChange={(e) => setSemesterName(e.target.value)} className="calculator-input" />

@@ -82,20 +82,115 @@ button:focus-visible, input:focus-visible, a:focus-visible {
     display: block;
     position: fixed;
     bottom: 0;
+    z-index: 0;
     width: calc(50vw - 22rem);
     height: 80vh;
-    object-fit: contain;
-    object-position: center bottom;
-    opacity: 0.35;
-    mix-blend-mode: screen;
+    overflow: visible;
+  }
+
+  .mascot-art {
+    opacity: 0.45;
   }
 
   .mascot-athena {
     left: 0;
+    animation: from-left 900ms 500ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
 
   .mascot-hephaestus {
     right: 0;
     transform: scaleX(-1);
+    animation: from-right 900ms 500ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
+
+  .mascot-outfit {
+    animation: hat-drop 700ms 1400ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  }
+}
+
+/* Winter theme */
+body {
+  background: linear-gradient(180deg, #0a1628 0%, #070b14 55%, #060608 100%) fixed;
+}
+
+.calculator-card {
+  position: relative;
+  z-index: 1;
+  border-color: #bfe3ff33;
+  box-shadow: 0 0 60px #7cc4ff14;
+}
+
+/* Snow settled on the top edge of the card */
+.calculator-card::before {
+  content: "";
+  position: absolute;
+  inset: -6px 1.25rem auto;
+  height: 16px;
+  /* A solid layer of snow with soft, uneven drips below it */
+  background:
+    linear-gradient(#f4faff, #f4faff) top / 100% 7px no-repeat,
+    radial-gradient(ellipse at 50% 0, #f4faff 68%, transparent 72%) 0 6px / 34px 9px repeat-x,
+    radial-gradient(ellipse at 50% 0, #f4faff 68%, transparent 72%) 11px 6px / 57px 14px repeat-x;
+  border-radius: 9999px 9999px 0 0;
+  pointer-events: none;
+}
+
+.snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.snow span {
+  position: absolute;
+  top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  animation: snowfall linear infinite;
+}
+
+.logo-wrap {
+  position: relative;
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  animation: logo-in 700ms 250ms cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
+}
+
+.logo-hat {
+  position: absolute;
+  top: -24px;
+  left: -17px;
+  width: 58px;
+  transform: rotate(-20deg);
+  animation: hat-drop 700ms 950ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+/* Intro. "translate" and "scale" leave each element's own transform alone. */
+.intro-card {
+  animation: rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.intro-content > * {
+  animation: rise 500ms backwards;
+  animation-delay: 700ms;
+}
+
+.intro-content > :nth-child(1) { animation-delay: 400ms; }
+.intro-content > :nth-child(2) { animation-delay: 480ms; }
+.intro-content > :nth-child(3) { animation-delay: 560ms; }
+.intro-content > :nth-child(4) { animation-delay: 640ms; }
+
+@keyframes rise { from { opacity: 0; translate: 0 24px; } }
+@keyframes logo-in { from { opacity: 0; scale: 0.6; } }
+@keyframes hat-drop { from { opacity: 0; translate: 0 -60px; } }
+@keyframes from-left { from { opacity: 0; translate: -60px 0; } }
+@keyframes from-right { from { opacity: 0; translate: 60px 0; } }
+@keyframes snowfall { to { transform: translate(var(--drift), 105vh); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .snow { display: none; }
+  *, *::before, *::after { animation: none !important; }
 }
