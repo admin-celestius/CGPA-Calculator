@@ -6,16 +6,16 @@ const source = ts.transpileModule(fs.readFileSync(require.resolve('../src/lib/hi
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 const compiled = { exports: {} };
-new Function('exports', source)(compiled.exports);
+new Function('exports', 'require', source)(compiled.exports, require);
 const { parseHistory, mergeHistory, serializeHistory, inputsFromHash, inputsToHash } = compiled.exports;
 const inputs = { name: 'Semester தமிழ் 🎓', previousCGPA: 8.25, subjects: [
   { name: 'Math & logic #1', credits: 3, grade: 'A+' }, { name: '', credits: 0, grade: '' },
 ] };
 const entry = { ...inputs, id: 'one', savedAt: '2026-09-27T10:00:00.000Z', result: { sgpa: 9, cgpa: 8.63 } };
-test('backup round trip preserves all inputs and results', () => {
+test('saved history round trip preserves all inputs and results', () => {
   assert.deepEqual(parseHistory(JSON.parse(serializeHistory([entry]))), [entry]);
 });
-test('rejects unsupported versions and malformed history without partial imports', () => {
+test('rejects unsupported versions and malformed history as a whole', () => {
   for (const value of [null, {}, { version: 0, entries: [] }, { version: 1, entries: [entry, {}] },
     { version: 1, entries: [{ ...entry, savedAt: 'bad' }] },
     { version: 1, entries: [{ ...entry, result: { sgpa: null, cgpa: 9 } }] },
@@ -34,6 +34,13 @@ test('merge skips duplicate IDs and keeps only the latest 20 by timestamp', () =
 test('share hash preserves Unicode and every calculator input', () => {
   assert.deepEqual(inputsFromHash(inputsToHash(inputs)), inputs);
   assert.equal(inputsFromHash('#unrelated'), null);
+  assert.match(inputsToHash(inputs), /^#s=[A-Za-z0-9_-]+$/);
+  assert.throws(() => inputsFromHash('#s=not*valid'));
+  assert.throws(() => inputsFromHash('#s=AAAA'));
   assert.throws(() => inputsFromHash('#calculator=%invalid'));
   assert.throws(() => inputsFromHash('#calculator=' + encodeURIComponent('{"version":0}')));
+});
+test('old share links still open', () => {
+  const old = '#calculator=' + encodeURIComponent(JSON.stringify({ version: 1, ...inputs }));
+  assert.deepEqual(inputsFromHash(old), inputs);
 });

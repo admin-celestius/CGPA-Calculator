@@ -1,3 +1,5 @@
+import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
+
 export type Subject = { name: string; credits: number; grade: string };
 export type CalculatorInputs = { name: string; subjects: Subject[]; previousCGPA: number };
 export type HistoryEntry = CalculatorInputs & {
@@ -53,13 +55,35 @@ export function serializeHistory(entries: HistoryEntry[]) {
   return JSON.stringify({ version: 1, entries }, null, 2);
 }
 
+// Share links hold [name, previousCGPA, [subject, credits, gradeIndex], ...] as
+// deflated base64url. Reordering `grades` would change what old links mean.
+const SHARE = "#s=";
+const LEGACY_SHARE = "#calculator=";
+
 export function inputsFromHash(hash: string): CalculatorInputs | null {
-  if (!hash.startsWith("#calculator=")) return null;
-  const value: unknown = JSON.parse(decodeURIComponent(hash.slice("#calculator=".length)));
+  if (hash.startsWith(SHARE)) {
+    const binary = atob(hash.slice(SHARE.length).replace(/-/g, "+").replace(/_/g, "/"));
+    const packed = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    // A fixed output buffer stops a crafted link from expanding without limit.
+    const json = strFromU8(inflateSync(packed, { out: new Uint8Array(100_000) }));
+    const value: unknown = JSON.parse(json);
+    if (!Array.isArray(value)) throw new Error("Invalid share link");
+    const [name, previousCGPA, ...rows] = value;
+    return parseInputs({ name, previousCGPA, subjects: rows.map((row: unknown) => {
+      if (!Array.isArray(row)) throw new Error("Invalid share link");
+      return { name: row[0], credits: row[1], grade: grades[row[2]] };
+    }) });
+  }
+  // Links shared before compression was added.
+  if (!hash.startsWith(LEGACY_SHARE)) return null;
+  const value: unknown = JSON.parse(decodeURIComponent(hash.slice(LEGACY_SHARE.length)));
   if (!record(value) || value.version !== 1) throw new Error("Invalid share link");
   return parseInputs(value);
 }
 
-export function inputsToHash(inputs: CalculatorInputs) {
-  return `#calculator=${encodeURIComponent(JSON.stringify({ version: 1, ...inputs }))}`;
+export function inputsToHash({ name, previousCGPA, subjects }: CalculatorInputs) {
+  const rows = subjects.map((subject) => [subject.name, subject.credits, grades.indexOf(subject.grade)]);
+  const packed = deflateSync(strToU8(JSON.stringify([name, previousCGPA, ...rows])), { level: 9 });
+  const base64 = btoa(String.fromCharCode(...packed));
+  return SHARE + base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
