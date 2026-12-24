@@ -1,5 +1,3 @@
-import type { CSSProperties } from "react";
-
 /** Santa hat drawn in a 200 x 150 box. The brim's bottom centre is at (112, 138). */
 export function SantaHat(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -152,29 +150,5 @@ export function Mascot({ name }: { name: keyof typeof statues }) {
         <Outfit />
       </g>
     </svg>
-  );
-}
-
-// Fixed pseudo-random values keep the server and browser renders identical.
-const spread = (index: number, step: number) => (index * step) % 101;
-
-export function Snow() {
-  return (
-    <div className="snow" aria-hidden="true">
-      {Array.from({ length: 50 }, (_, i) => (
-        <span
-          key={i}
-          style={{
-            left: `${spread(i, 37)}%`,
-            width: `${2 + (i % 4)}px`,
-            height: `${2 + (i % 4)}px`,
-            opacity: 0.25 + (i % 5) * 0.1,
-            animationDuration: `${9 + (spread(i, 17) % 12)}s`,
-            animationDelay: `-${spread(i, 53) / 5}s`,
-            "--drift": `${(i % 2 ? 1 : -1) * (10 + (i % 30))}px`,
-          } as CSSProperties}
-        />
-      ))}
-    </div>
   );
 }

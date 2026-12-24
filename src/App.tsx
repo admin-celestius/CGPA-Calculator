@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { HISTORY_KEY, inputsFromHash, inputsToHash, mergeHistory, parseHistory, serializeHistory, type CalculatorInputs, type HistoryEntry, type Subject } from "@/lib/history";
-import { ArrowUpRight, Link2, MessageCircle, Minus, Plus, RotateCcw, Snowflake, Trash2 } from "lucide-react";
+import { ArrowUpRight, Link2, MessageCircle, TriangleAlert, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { burst, CountUp, PressSparks, SnowScratch } from "@/components/effects";
-import { Mascot, SantaHat, Snow, SnowCap } from "@/components/winter";
+import { Mascot, SantaHat, SnowCap } from "@/components/winter";
+import { Dropdown } from "@/components/dropdown";
 
 const WIDE = "(min-width: 1100px)";
-const SNOW_KEY = "celestius-gpa-snow";
 const watchWide = (onChange: () => void) => {
   const query = window.matchMedia(WIDE);
   query.addEventListener("change", onChange);
   return () => query.removeEventListener("change", onChange);
 };
-const readSnow = () => {
-  try { return localStorage.getItem(SNOW_KEY) !== "off"; } catch { return true; }
-};
+const newSubject = (number: number): Subject => ({ name: `Subject ${number}`, credits: 0, grade: "" });
+// An untouched row still has the name it was given.
+const isBlank = (subject: Subject) => !subject.credits && !subject.grade && /^(Subject \d+)?$/.test(subject.name);
 
 export default function App() {
-  const [subjects, setSubjects] = useState<Subject[]>([{ name: "", credits: 0, grade: "" }]);
+  const [subjects, setSubjects] = useState<Subject[]>(() => [newSubject(1)]);
   const [sgpa, setSGPA] = useState<number | null>(null);
   const [cgpa, setCGPA] = useState<number | null>(null);
   const [previousCGPA, setPreviousCGPA] = useState<number>(0);
@@ -30,12 +30,6 @@ export default function App() {
 
   // Statues are only mounted on wide screens, so phones never download them.
   const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches);
-  const [snowing, setSnowing] = useState(readSnow);
-  const toggleSnow = () => {
-    setSnowing(!snowing);
-    try { localStorage.setItem(SNOW_KEY, snowing ? "off" : "on"); } catch { /* The choice just is not remembered. */ }
-  };
-
   // Counts calculations, so the result animation replays on every press.
   const [run, setRun] = useState(0);
   const results = useRef<HTMLDListElement>(null);
@@ -44,7 +38,7 @@ export default function App() {
     const box = results.current;
     if (!run || !box) return;
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    box.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" });
+    box.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "nearest" });
     const timer = setTimeout(() => {
       const { left, top, width, height } = box.getBoundingClientRect();
       burst(left + width / 4, top + height / 2, 14, 70);
@@ -54,6 +48,7 @@ export default function App() {
   }, [run]);
 
   const loadInputs = (inputs: CalculatorInputs) => {
+    setChecked(false);
     setSemesterName(inputs.name);
     setSubjects(inputs.subjects.map((subject) => ({ ...subject })));
     setPreviousCGPA(inputs.previousCGPA);
@@ -146,12 +141,13 @@ export default function App() {
   const canUndo = cleared !== null && subjects === cleared.blank && previousCGPA === 0;
 
   const resetForm = () => {
-    const blank = [{ name: "", credits: 0, grade: "" }];
+    const blank = [newSubject(1)];
     // A second tap on an empty form must not replace the saved copy.
-    const empty = previousCGPA === 0 && subjects.every((subject) => !subject.name && !subject.credits && !subject.grade);
+    const empty = previousCGPA === 0 && subjects.every(isBlank);
     if (!empty) setCleared({ inputs: { name: semesterName, subjects, previousCGPA }, sgpa, cgpa, blank });
     else if (canUndo) return;
     setSubjects(blank);
+    setChecked(false);
     setPreviousCGPA(0);
     setSGPA(null);
     setCGPA(null);
@@ -170,7 +166,9 @@ export default function App() {
   };
 
   const addSubject = () => {
-    setSubjects([...subjects, { name: "", credits: 0, grade: "" }]);
+    // Counting on from the highest number avoids two rows with the same name after a delete.
+    const highest = Math.max(subjects.length, ...subjects.map((subject) => Number(/^Subject (\d+)$/.exec(subject.name)?.[1]) || 0));
+    setSubjects([...subjects, newSubject(highest + 1)]);
   };
 
   const removeSubject = (index: number) => {
@@ -183,7 +181,42 @@ export default function App() {
     setSubjects(newSubjects);
   };
 
+  const gradeLabel = (grade: string) => (grade === "RE" ? "F" : grade);
+
+  // Problems that would make the result wrong, listed in a popup.
+  const alertBox = useRef<HTMLDialogElement>(null);
+  const [problems, setProblems] = useState<{ name: string; missing: string[] }[]>([]);
+  // Empty fields are only marked after a first attempt to calculate.
+  const [checked, setChecked] = useState(false);
+
+  const findProblems = () => {
+    const found: { name: string; missing: string[] }[] = [];
+    subjects.forEach((subject, index) => {
+      const missing = [!(subject.credits > 0) && "Credits", gradePoints[subject.grade] === undefined && "Grade"].filter((item) => item !== false);
+      if (missing.length) found.push({ name: subject.name.trim() || `Subject ${index + 1}`, missing });
+    });
+    if (previousCGPA < 0 || previousCGPA > 10) found.push({ name: "Previous CGPA", missing: ["0 to 10"] });
+    return found;
+  };
+
+  // Once the popup closes, take the student straight to the first gap.
+  const showFirstProblem = () => {
+    const field = document.querySelector<HTMLElement>("[data-invalid]") ?? document.getElementById("previousCGPA");
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+
   const calculateGPA = () => {
+    const found = findProblems();
+    setChecked(found.length > 0);
+    if (found.length) {
+      // An older result must not look like it belongs to these inputs.
+      setSGPA(null);
+      setCGPA(null);
+      setProblems(found);
+      alertBox.current?.showModal();
+      return;
+    }
     setRun((count) => count + 1);
     let totalGradePoints = 0;
     let totalCredits = 0;
@@ -213,7 +246,7 @@ export default function App() {
 
   return (
     <div className="page">
-      {snowing && <><Snow /><SnowScratch /></>}
+      <SnowScratch />
       <PressSparks />
       {wide && <><Mascot name="athena" /><Mascot name="hephaestus" /></>}
 
@@ -227,9 +260,6 @@ export default function App() {
           <p className="tagline">Innovate. Build. Collaborate</p>
         </div>
         <div className="topbar-actions">
-          <button type="button" className="icon-btn snow-toggle" aria-pressed={snowing} aria-label="Falling snow" title={snowing ? "Remove snow" : "Let it snow"} onClick={toggleSnow}>
-            <Snowflake size={18} aria-hidden="true" />
-          </button>
           <a href="https://celestius.in" target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" aria-label="celestius.in">
             <span>celestius.in</span> <ArrowUpRight size={14} aria-hidden="true" />
           </a>
@@ -243,58 +273,43 @@ export default function App() {
         </div>
 
         <section className="panel" aria-label="Calculator">
-          <label className="field-label" htmlFor="semesterName">Semester name</label>
-          <input id="semesterName" className="field" value={semesterName} onChange={(e) => setSemesterName(e.target.value)} />
+          <div className="inline-field">
+            <label className="field-label" htmlFor="semesterName">Semester</label>
+            <input id="semesterName" className="field" value={semesterName} onChange={(e) => setSemesterName(e.target.value)} />
+          </div>
 
+          <div className="subject-head" aria-hidden="true">
+            <span>Subject</span><span>Credits</span><span>Grade</span>
+          </div>
           <ol className="subjects">
             {subjects.map((subject, index) => (
               <li key={index} className="subject">
-                <div className="subject-top">
-                  <input
-                    className="field"
-                    aria-label={`Subject ${index + 1} name`}
-                    placeholder={`Subject ${index + 1}`}
-                    enterKeyHint="done"
-                    value={subject.name}
-                    onChange={(e) => handleSubjectChange(index, "name", e.target.value)}
-                  />
-                  <button type="button" className="icon-btn" aria-label={`Remove subject ${index + 1}`} onClick={() => removeSubject(index)} disabled={subjects.length === 1}>
-                    <Trash2 size={18} aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="subject-bottom">
-                  <div className="stepper">
-                    <span className="mini-label" aria-hidden="true">Credits</span>
-                    <div>
-                      <button type="button" aria-label={`Subject ${index + 1}: one credit less`} disabled={subject.credits <= 0} onClick={() => handleSubjectChange(index, "credits", Math.max(0, subject.credits - 1))}>
-                        <Minus size={16} aria-hidden="true" />
-                      </button>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        aria-label={`Subject ${index + 1} credits`}
-                        placeholder="0"
-                        value={subject.credits || ""}
-                        onChange={(e) => handleSubjectChange(index, "credits", Number(e.target.value) || 0)}
-                      />
-                      <button type="button" aria-label={`Subject ${index + 1}: one credit more`} onClick={() => handleSubjectChange(index, "credits", subject.credits + 1)}>
-                        <Plus size={16} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                  <fieldset className="grades">
-                    <legend className="mini-label">Grade</legend>
-                    <div>
-                      {Object.keys(gradePoints).map((grade) => (
-                        <label key={grade} className="chip">
-                          <input type="radio" name={`grade-${index}`} value={grade} checked={subject.grade === grade} onChange={() => handleSubjectChange(index, "grade", grade)} />
-                          <span>{grade === "RE" ? "F" : grade}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                </div>
+                <input
+                  className="field"
+                  aria-label={`Subject ${index + 1} name`}
+                  placeholder={`Subject ${index + 1}`}
+                  onFocus={(e) => e.target.select()}
+                  enterKeyHint="done"
+                  value={subject.name}
+                  onChange={(e) => handleSubjectChange(index, "name", e.target.value)}
+                />
+                <Dropdown
+                  label={`Subject ${index + 1} credits`}
+                  invalid={checked && !(subject.credits > 0)}
+                  value={subject.credits ? String(subject.credits) : ""}
+                  options={[{ value: "", label: "-" }, ...[1, 2, 3, 4].map((credits) => ({ value: String(credits), label: String(credits) }))]}
+                  onChange={(value) => handleSubjectChange(index, "credits", Number(value))}
+                />
+                <Dropdown
+                  label={`Subject ${index + 1} grade`}
+                  invalid={checked && gradePoints[subject.grade] === undefined}
+                  value={subject.grade}
+                  options={[{ value: "", label: "-" }, ...Object.keys(gradePoints).map((grade) => ({ value: grade, label: gradeLabel(grade) }))]}
+                  onChange={(value) => handleSubjectChange(index, "grade", value)}
+                />
+                <button type="button" className="icon-btn" aria-label={`Remove subject ${index + 1}`} onClick={() => removeSubject(index)} disabled={subjects.length === 1}>
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ol>
@@ -302,18 +317,24 @@ export default function App() {
             <Plus size={16} aria-hidden="true" /> Add subject
           </button>
 
-          <label className="field-label" htmlFor="previousCGPA">Previous CGPA</label>
-          <input
-            id="previousCGPA"
-            className="field"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            placeholder="Leave empty for your first semester"
-            value={previousCGPA || ""}
-            onChange={(e) => setPreviousCGPA(Number(e.target.value) || 0)}
-          />
+          <div className="inline-field">
+            <label className="field-label" htmlFor="previousCGPA">Previous CGPA</label>
+            <input
+              id="previousCGPA"
+              className="field"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              placeholder="Optional"
+              value={previousCGPA || ""}
+              onChange={(e) => setPreviousCGPA(Number(e.target.value) || 0)}
+            />
+          </div>
+
+          <div className="actions">
+            <button type="button" className="btn btn-primary" disabled={!ready} onClick={calculateGPA}>Calculate GPA</button>
+          </div>
 
           <dl ref={results} className="results" aria-live="polite">
             {([["SGPA", sgpa], ["CGPA", cgpa]] as const).map(([label, value]) => (
@@ -324,9 +345,6 @@ export default function App() {
             ))}
           </dl>
 
-          <div className="actions">
-            <button type="button" className="btn btn-primary" disabled={!ready} onClick={calculateGPA}>Calculate GPA</button>
-          </div>
           <div className="share-row">
             <button type="button" className="btn btn-ghost" onClick={copyLink}>
               <Link2 size={16} aria-hidden="true" /> Copy link
@@ -372,6 +390,25 @@ export default function App() {
           </ul>
         </section>
       </main>
+
+      <dialog ref={alertBox} className="popup" role="alertdialog" aria-labelledby="popup-title" aria-describedby="popup-text" onClose={showFirstProblem} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        <form method="dialog">
+          <div className="popup-icon" aria-hidden="true"><TriangleAlert size={30} /></div>
+          <h2 id="popup-title">Almost there!</h2>
+          <p id="popup-text">{problems.flatMap((problem) => problem.missing).length === 1 ? "One field needs" : `${problems.flatMap((problem) => problem.missing).length} fields need`} your attention for a correct result.</p>
+          <ul>
+            {problems.map((problem, index) => (
+              <li key={index}>
+                <span className="popup-name">{problem.name}</span>
+                <span className="popup-tags">
+                  {problem.missing.map((item) => <span key={item}>{item}</span>)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <button className="btn btn-primary" autoFocus>Fill them now</button>
+        </form>
+      </dialog>
 
       <footer className="shell foot">Built by Celestius, Chennai Institute of Technology</footer>
     </div>
